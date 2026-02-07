@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>To-Do List Web</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            background: radial-gradient(circle at top left, #1e1b4b, #0f172a);
+            min-height: 100vh;
+        }
+
+        .glass {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+    </style>
+</head>
+
+<body class="text-slate-200 p-4 md:p-8">
+
+    <div class="max-w-4xl mx-auto space-y-8">
+        <header class="text-center space-y-2">
+            <h1
+                class="text-4xl font-extrabold tracking-tight text-white bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 to-purple-400">
+                To-Do List
+            </h1>
+        </header>
+
+        <div class="glass p-6 rounded-3xl shadow-2xl">
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+                <div class="md:col-span-6 relative">
+                    <input type="text" id="taskInput" placeholder="Add a new task..."
+                        class="w-full bg-slate-900/50 border border-slate-700 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+                </div>
+                <div class="md:col-span-4">
+                    <input type="date" id="dateInput"
+                        class="w-full bg-slate-900/50 border border-slate-700 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all text-slate-400">
+                </div>
+                <div class="md:col-span-2">
+                    <button onclick="addTask()"
+                        class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 rounded-xl transition-all flex items-center justify-center gap-2">
+                        <i data-lucide="plus-circle" class="w-5 h-5"></i> Add Task
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-4">
+            <div class="flex bg-slate-900/50 p-1 rounded-xl border border-slate-700">
+                <button onclick="filterTasks('all')"
+                    class="filter-btn px-4 py-2 rounded-lg text-sm font-medium transition-all bg-indigo-600 text-white">All</button>
+                <button onclick="filterTasks('pending')"
+                    class="filter-btn px-4 py-2 rounded-lg text-sm font-medium transition-all text-slate-400 hover:text-white">Pending</button>
+                <button onclick="filterTasks('completed')"
+                    class="filter-btn px-4 py-2 rounded-lg text-sm font-medium transition-all text-slate-400 hover:text-white">Done</button>
+            </div>
+            <button onclick="clearAll()"
+                class="text-red-400 hover:text-red-300 text-sm flex items-center gap-1 transition-colors">
+                <i data-lucide="trash-2" class="w-4 h-4"></i> Delete All Tasks
+            </button>
+        </div>
+
+        <div class="glass rounded-3xl overflow-hidden shadow-xl">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left">
+                    <thead class="bg-slate-800/50 border-b border-slate-700">
+                        <tr>
+                            <th class="px-6 py-4 text-xs font-semibold uppercase tracking-wider text-slate-400">Tasks
+                            </th>
+                            <th class="px-6 py-4 text-xs font-semibold uppercase tracking-wider text-slate-400">Deadline
+                            </th>
+                            <th class="px-6 py-4 text-xs font-semibold uppercase tracking-wider text-slate-400">Status
+                            </th>
+                            <th class="px-6 py-4 text-xs font-semibold uppercase tracking-wider text-slate-400">Actions
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody id="taskTableBody" class="divide-y divide-slate-700/50">
+                    </tbody>
+                </table>
+            </div>
+            <div id="emptyState" class="p-12 text-center text-slate-500 hidden">
+                <i data-lucide="clipboard-list" class="w-12 h-12 mx-auto mb-3 opacity-20"></i>
+                <p>Let's get started with your tasks!</p>
+            </div>
+        </div>
+
+        <div class="space-y-4">
+            <h2 class="text-xl font-bold flex items-center gap-2">
+                <i data-lucide="history" class="w-5 h-5 text-indigo-400"></i> Finished Tasks History
+            </h2>
+            <div class="glass rounded-3xl overflow-hidden opacity-80">
+                <table class="w-full text-left text-sm">
+                    <thead class="bg-slate-900/50">
+                        <tr>
+                            <th class="px-6 py-3 text-slate-500">Finish Tasks</th>
+                            <th class="px-6 py-3 text-slate-500">Date</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyTableBody">
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let tasks = JSON.parse(localStorage.getItem('tasks')) || [];
+        let currentFilter = 'all';
+
+        function addTask() {
+            const taskInput = document.getElementById('taskInput');
+            const dateInput = document.getElementById('dateInput');
+
+            if (!taskInput.value) return alert("Isi tugasnya dulu!");
+
+            const newTask = {
+                id: Date.now(),
+                text: taskInput.value,
+                date: dateInput.value || 'Tanpa deadline',
+                completed: false,
+                timestamp: new Date().toLocaleDateString()
+            };
+
+            tasks.push(newTask);
+            saveAndRender();
+            taskInput.value = '';
+            dateInput.value = '';
+        }
+
+        function toggleTask(id) {
+            tasks = tasks.map(task =>
+                task.id === id ? { ...task, completed: !task.completed } : task
+            );
+            saveAndRender();
+        }
+
+        function deleteTask(id) {
+            tasks = tasks.filter(task => task.id !== id);
+            saveAndRender();
+        }
+
+        function clearAll() {
+            if (confirm("Delete all tasks?")) {
+                tasks = [];
+                saveAndRender();
+            }
+        }
+
+        function filterTasks(type) {
+            currentFilter = type;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.remove('bg-indigo-600', 'text-white');
+                btn.classList.add('text-slate-400');
+            });
+            event.target.classList.add('bg-indigo-600', 'text-white');
+            render();
+        }
+
+        function saveAndRender() {
+            localStorage.setItem('tasks', JSON.stringify(tasks));
+            render();
+        }
+
+        function render() {
+            const tableBody = document.getElementById('taskTableBody');
+            const historyBody = document.getElementById('historyTableBody');
+            const emptyState = document.getElementById('emptyState');
+
+            tableBody.innerHTML = '';
+            historyBody.innerHTML = '';
+
+            const filteredTasks = tasks.filter(task => {
+                if (currentFilter === 'pending') return !task.completed;
+                if (currentFilter === 'completed') return task.completed;
+                return true;
+            });
+
+            // Render Active Tasks Table
+            filteredTasks.forEach(task => {
+                const row = document.createElement('tr');
+                row.className = "hover:bg-slate-800/30 transition-colors group";
+                row.innerHTML = `
+                    <td class="px-6 py-4 ${task.completed ? 'line-through text-slate-500' : 'text-white font-medium'}">
+                        ${task.text}
+                    </td>
+                    <td class="px-6 py-4 text-slate-400 text-sm">${task.date}</td>
+                    <td class="px-6 py-4">
+                        <span class="px-3 py-1 rounded-full text-[10px] font-bold uppercase ${task.completed ? 'bg-emerald-500/10 text-emerald-400' : 'bg-amber-500/10 text-amber-400'}">
+                            ${task.completed ? 'Selesai' : 'Pending'}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4">
+                        <div class="flex gap-2">
+                            <button onclick="toggleTask(${task.id})" class="p-2 hover:bg-indigo-500/20 rounded-lg transition-colors text-indigo-400">
+                                <i data-lucide="${task.completed ? 'rotate-ccw' : 'check-circle'}" class="w-5 h-5"></i>
+                            </button>
+                            <button onclick="deleteTask(${task.id})" class="p-2 hover:bg-red-500/20 rounded-lg transition-colors text-red-400">
+                                <i data-lucide="trash" class="w-5 h-5"></i>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tableBody.appendChild(row);
+            });
+
+            // Render History Table (Hanya yang selesai)
+            tasks.filter(t => t.completed).forEach(task => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td class="px-6 py-3 text-slate-400">${task.text}</td>
+                    <td class="px-6 py-3 text-slate-500 text-xs">${task.timestamp}</td>
+                `;
+                historyBody.appendChild(row);
+            });
+
+            emptyState.style.display = filteredTasks.length === 0 ? 'block' : 'none';
+            lucide.createIcons();
+        }
+
+        render();
+    </script>
+</body>
+
+</html>
